@@ -1,0 +1,21 @@
+name              = "cms-membership-theme2"
+main              = "index.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+SITE_URL                  = "https://anand-raj.github.io"
+WORKER_URL                = "https://cms-membership-theme2.e-anandraj.workers.dev"
+ADMIN_URL                 = "https://admin-portal-theme2.pages.dev"
+ADMIN_EMAIL               = "e.anandraj@hotmail.com"
+FROM_EMAIL                = "onboarding@resend.dev"
+MAX_NEWSLETTER_RECIPIENTS = "500"
+
+# Secrets (set via Cloudflare dashboard — never put in this file):
+#   RESEND_API_KEY
+#   NEWSLETTER_SECRET
+
+# Shared CMS D1 database (same DB used by admin + media workers)
+[[d1_databases]]
+binding       = "DB"
+database_name = "cms"
+database_id   = "3d9706db-0a45-4c18-ac40-3b477cb0c915"

@@ -3,7 +3,7 @@ main              = "index.js"
 compatibility_date = "2025-01-01"
 
 [vars]
-ADMIN_URL  = "https://admin-portal-93k.pages.dev"
+ADMIN_URL  = "https://admin-portal-theme2.pages.dev"
 # DEV_ORIGIN: uncomment for local dev only; leave unset in production
 # DEV_ORIGIN = "http://localhost:5173"
 

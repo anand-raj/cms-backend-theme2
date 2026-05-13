@@ -61,14 +61,15 @@ async function validateAdminToken(ghToken, env) {
   const cached   = await cache.match(cacheKey);
   if (cached) {
     const text = await cached.text();
-    return text === 'none' ? null : text;
+    if (text === 'none') return null;
+    try { return JSON.parse(text); } catch { return null; }
   }
 
-  async function storeResult(role) {
-    await cache.put(cacheKey, new Response(role ?? 'none', {
+  async function storeResult(result) {
+    await cache.put(cacheKey, new Response(result ? JSON.stringify(result) : 'none', {
       headers: { 'Cache-Control': 'public, max-age=300' },
     }));
-    return role;
+    return result;
   }
 
   try {
@@ -84,10 +85,10 @@ async function validateAdminToken(ghToken, env) {
     if (!login) return storeResult(null);
 
     const row = await env.DB.prepare(
-      'SELECT role FROM admins WHERE github_login = ?'
+      'SELECT role, section FROM admins WHERE github_login = ?'
     ).bind(login).first();
 
-    return storeResult(row ? row.role : null);
+    return storeResult(row ? { role: row.role, section: row.section || null } : null);
   } catch {
     return null;
   }
@@ -149,7 +150,7 @@ function formatBytes(bytes) {
 // Route: GET /media — list all objects
 // ---------------------------------------------------------------------------
 
-async function listMedia(request, env) {
+async function listMedia(request, env, admin) {
   const origin = request.headers.get('Origin') || '';
   const url    = new URL(request.url);
   const rawPrefix = url.searchParams.get('prefix') || '';
@@ -157,7 +158,12 @@ async function listMedia(request, env) {
   if (rawPrefix && !/^\d{4}\/\d{2}(\/.*)?$/.test(rawPrefix)) {
     return jsonErr('Invalid prefix.', 400, origin, env);
   }
-  const prefix = rawPrefix;
+  // section_editor: scope listing to their section prefix
+  let prefix = rawPrefix;
+  if (admin.role === 'section_editor' && admin.section) {
+    const sectionSlug = admin.section.toLowerCase();
+    prefix = rawPrefix ? `${sectionSlug}/${rawPrefix}` : `${sectionSlug}/`;
+  }
   const cursor = url.searchParams.get('cursor')  || undefined;
 
   const listed = await env.MEDIA_BUCKET.list({ prefix, cursor, limit: 200 });
@@ -203,10 +209,14 @@ async function uploadMedia(request, env) {
     return jsonErr('File exceeds the 1 MB size limit.', 413, origin, env);
   }
 
-  // Prefix uploads with year/month to keep bucket organised
+  // Prefix uploads with year/month; section_editors also get a section prefix
   const now   = new Date();
   const month = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const key   = `${month}/${safeFilename}`;
+  const admin = await requireAdmin(request, env);
+  const sectionPrefix = (admin?.role === 'section_editor' && admin?.section)
+    ? `${admin.section.toLowerCase()}/`
+    : '';
+  const key = `${sectionPrefix}${month}/${safeFilename}`;
 
   await env.MEDIA_BUCKET.put(key, await file.arrayBuffer(), {
     httpMetadata: { contentType },
@@ -257,8 +267,8 @@ export default {
     }
 
     // All routes require auth
-    const role = await requireAdmin(request, env);
-    if (!role) return jsonErr('Unauthorized.', 401, origin, env);
+    const admin = await requireAdmin(request, env);
+    if (!admin) return jsonErr('Unauthorized.', 401, origin, env);
 
     // POST /media/upload
     if (path === '/media/upload' && request.method === 'POST') {
@@ -268,12 +278,12 @@ export default {
     // DELETE /media/:key
     const deleteMatch = path.match(/^\/media\/(.+)$/);
     if (deleteMatch && request.method === 'DELETE') {
-      return deleteMedia(decodeURIComponent(deleteMatch[1]), role, request, env);
+      return deleteMedia(decodeURIComponent(deleteMatch[1]), admin.role, request, env);
     }
 
     // GET /media
     if ((path === '/media' || path === '/media/') && request.method === 'GET') {
-      return listMedia(request, env);
+      return listMedia(request, env, admin);
     }
 
     return jsonErr('Not found.', 404, origin, env);

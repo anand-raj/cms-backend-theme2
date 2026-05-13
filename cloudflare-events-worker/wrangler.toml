@@ -1,0 +1,17 @@
+name              = "cms-events-theme2"
+main              = "index.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+SITE_URL   = "https://anand-raj.github.io"
+ADMIN_URL  = "https://admin-portal-theme2.pages.dev"
+FROM_EMAIL = "onboarding@resend.dev"
+
+# Secrets (set via Cloudflare dashboard — never put in this file):
+#   RESEND_API_KEY
+
+# Shared CMS D1 database (same DB used by all workers)
+[[d1_databases]]
+binding       = "DB"
+database_name = "cms"
+database_id   = "3d9706db-0a45-4c18-ac40-3b477cb0c915"
